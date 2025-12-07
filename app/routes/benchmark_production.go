@@ -34,6 +34,8 @@ func RegisterProductionBenchmarks(r *chi.Mux) {
 // Scenario A: Pure Compute
 // Tests raw framework performance without external dependencies
 func handleBenchmarkCompute(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, private")
 	w.Header().Set("X-Benchmark-Scenario", "compute")
@@ -65,12 +67,20 @@ func handleBenchmarkCompute(w http.ResponseWriter, r *http.Request) {
 </body>
 </html>`
 
+	// Add timing headers
+	responseTime := time.Since(start).Milliseconds()
+	w.Header().Set("X-Response-Time", fmt.Sprintf("%dms", responseTime))
+	w.Header().Set("X-DB-Time", "0ms")
+	w.Header().Set("X-Cache-Time", "0ms")
+
 	_, _ = w.Write([]byte(html))
 }
 
 // Scenario B: Database-Backed
 // Tests performance with database queries
 func handleBenchmarkDatabase(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
@@ -105,6 +115,7 @@ func handleBenchmarkDatabase(w http.ResponseWriter, r *http.Request) {
 		LIMIT 10
 	`
 
+	dbStart := time.Now()
 	rows, err := db.Pool().Query(ctx, query)
 	if err != nil {
 		renderBenchmarkError(w, "Database", fmt.Sprintf("Query failed: %v", err))
@@ -120,6 +131,7 @@ func handleBenchmarkDatabase(w http.ResponseWriter, r *http.Request) {
 		}
 		posts = append(posts, p)
 	}
+	dbDuration := time.Since(dbStart)
 
 	timestamp := time.Now().Format(time.RFC3339)
 
@@ -162,12 +174,20 @@ func handleBenchmarkDatabase(w http.ResponseWriter, r *http.Request) {
 </body>
 </html>`
 
+	// Add timing headers
+	responseTime := time.Since(start).Milliseconds()
+	w.Header().Set("X-Response-Time", fmt.Sprintf("%dms", responseTime))
+	w.Header().Set("X-DB-Time", fmt.Sprintf("%dms", dbDuration.Milliseconds()))
+	w.Header().Set("X-Cache-Time", "0ms")
+
 	_, _ = w.Write([]byte(html))
 }
 
 // Scenario C: Cache-Backed
 // Tests performance with Redis/Valkey cache
 func handleBenchmarkCache(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 
@@ -184,11 +204,15 @@ func handleBenchmarkCache(w http.ResponseWriter, r *http.Request) {
 
 	cacheHit := false
 	var posts []map[string]interface{}
+	var dbDuration time.Duration
+	var cacheDuration time.Duration
 
 	// TODO: Implement actual cache logic when cache package is ready
 	// For now, just query database directly
 	// cacheKey := "benchmark:posts"
+	// cacheStart := time.Now()
 	// cached, err := cache.Get(ctx, cacheKey)
+	// cacheDuration = time.Since(cacheStart)
 	// if err == nil && cached != "" {
 	// 	cacheHit = true
 	// 	json.Unmarshal([]byte(cached), &posts)
@@ -204,6 +228,7 @@ func handleBenchmarkCache(w http.ResponseWriter, r *http.Request) {
 				LIMIT 10
 			`
 
+			dbStart := time.Now()
 			rows, err := db.Pool().Query(ctx, query)
 			if err == nil {
 				defer rows.Close()
@@ -220,6 +245,7 @@ func handleBenchmarkCache(w http.ResponseWriter, r *http.Request) {
 						})
 					}
 				}
+				dbDuration = time.Since(dbStart)
 
 				// TODO: Cache the result for 60 seconds when cache is implemented
 				// if data, err := json.Marshal(posts); err == nil {
@@ -263,12 +289,20 @@ func handleBenchmarkCache(w http.ResponseWriter, r *http.Request) {
 </body>
 </html>`
 
+	// Add timing headers
+	responseTime := time.Since(start).Milliseconds()
+	w.Header().Set("X-Response-Time", fmt.Sprintf("%dms", responseTime))
+	w.Header().Set("X-DB-Time", fmt.Sprintf("%dms", dbDuration.Milliseconds()))
+	w.Header().Set("X-Cache-Time", fmt.Sprintf("%dms", cacheDuration.Milliseconds()))
+
 	_, _ = w.Write([]byte(html))
 }
 
 // Scenario D: Static
 // Tests CDN caching performance
 func handleBenchmarkStatic(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=3600")
 	w.Header().Set("X-Benchmark-Scenario", "static")
@@ -298,6 +332,12 @@ func handleBenchmarkStatic(w http.ResponseWriter, r *http.Request) {
     <p>Subsequent requests should be served from CDN without hitting the origin server.</p>
 </body>
 </html>`
+
+	// Add timing headers
+	responseTime := time.Since(start).Milliseconds()
+	w.Header().Set("X-Response-Time", fmt.Sprintf("%dms", responseTime))
+	w.Header().Set("X-DB-Time", "0ms")
+	w.Header().Set("X-Cache-Time", "0ms")
 
 	_, _ = w.Write([]byte(html))
 }
