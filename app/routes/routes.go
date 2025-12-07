@@ -68,6 +68,24 @@ func Register(r *chi.Mux) {
         http.Redirect(w, req, "/static/favicon.svg", http.StatusMovedPermanently)
     })
 
+    // benchmark - simple endpoint for performance testing
+    // Returns full HTML document to match Next.js response structure for fair comparison
+    r.Get("/benchmark", func(w http.ResponseWriter, req *http.Request) {
+        w.Header().Set("Content-Type", "text/html; charset=utf-8")
+        html := `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Benchmark</title>
+</head>
+<body>
+    <div>Hello World</div>
+</body>
+</html>`
+        _, _ = w.Write([]byte(html))
+    })
+
     // health - basic liveness check (always returns 200 if app is running)
     // Used by: Docker HEALTHCHECK, load balancers, uptime monitors
     r.Get("/healthz", func(w http.ResponseWriter, req *http.Request) {
@@ -197,6 +215,9 @@ func Register(r *chi.Mux) {
         w.Header().Set("Content-Type", "application/xml; charset=utf-8")
         _, _ = w.Write([]byte(b.String()))
     })
+
+    // Production benchmark endpoints
+    RegisterProductionBenchmarks(r)
 
     // apply additional registrars
     applyRegistrars(r)

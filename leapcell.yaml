@@ -1,0 +1,15 @@
+# Leapcell Configuration for Gothic Forge Benchmark
+name: gothic-forge-benchmark
+runtime: go
+buildCommand: go build -o server ./cmd/server
+startCommand: ./server
+port: 8080
+region: singapore
+
+# Environment variables (set these in Leapcell dashboard)
+env:
+  APP_ENV: production
+  HTTP_HOST: 0.0.0.0
+  HTTP_PORT: 8080
+  # DATABASE_URL: set in dashboard
+  # VALKEY_URL: set in dashboard
